@@ -1,0 +1,29 @@
+# Federal Reserve Interest Rate Decision Analysis
+
+## Background
+The Federal Reserve (Fed) is the central banking system of the United States.
+It sets monetary policy, including the federal funds rate, which influences
+borrowing costs throughout the economy.
+
+## Key Players
+- **Jerome Powell** (Fed Chair): Leads FOMC meetings, delivers press conferences
+- **FOMC Members**: Vote on rate decisions, publish dot plot projections
+- **Wall Street Analysts**: Provide market expectations and commentary
+- **Treasury Department**: Coordinates fiscal policy alongside Fed monetary policy
+
+## Current Situation
+- Inflation remains above the Fed's 2% target
+- Labor market showing signs of cooling but remains relatively strong
+- GDP growth has been moderate
+- Market expectations are divided on the next rate move
+
+## Key Relationships
+- Jerome Powell leads the Federal Reserve and chairs FOMC meetings
+- Wall Street analysts closely monitor Fed communications for policy signals
+- Treasury Department coordinates with Fed on economic stabilization
+
+## Relevant Facts
+- The federal funds rate is currently in the 5.25-5.50% range
+- Core PCE inflation is above 2% target
+- Unemployment has risen slightly from cycle lows
+- Market pricing suggests a rate cut is possible

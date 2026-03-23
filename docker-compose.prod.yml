@@ -1,0 +1,81 @@
+version: "3.8"
+
+services:
+  mirofish-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend
+    ports:
+      - "80:3000"
+    environment:
+      - NODE_ENV=production
+    restart: always
+    deploy:
+      replicas: 2
+
+  mirofish-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend
+    ports:
+      - "5001:5001"
+    env_file:
+      - .env.prod
+    volumes:
+      - seed-data:/app/data/seeds
+      - sim-logs:/app/data/logs
+    restart: always
+    deploy:
+      replicas: 2
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  mirothinker:
+    image: lmsysorg/sglang:latest
+    ports:
+      - "1234:1234"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: >
+      python -m sglang.launch_server
+      --model-path miromind-ai/MiroThinker-v1.0-72B
+      --host 0.0.0.0
+      --port 1234
+      --tp 2
+      --max-total-tokens 262144
+    volumes:
+      - model-cache:/root/.cache/huggingface
+    restart: always
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:1234/health"]
+      interval: 60s
+      timeout: 30s
+      retries: 5
+
+  # Reverse proxy
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/certs:/etc/nginx/certs
+    depends_on:
+      - mirofish-frontend
+      - mirofish-backend
+    restart: always
+
+volumes:
+  seed-data:
+  sim-logs:
+  model-cache:

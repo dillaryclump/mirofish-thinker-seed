@@ -58,6 +58,13 @@ class Config:
         'TREND', 'REFRESH', 'DO_NOTHING', 'FOLLOW', 'MUTE'
     ]
     
+    # MiroThinker Seed配置
+    MIROTHINKER_ENABLED = os.environ.get('MIROTHINKER_ENABLED', 'true').lower() == 'true'
+    MIROTHINKER_API_BASE = os.environ.get('MIROTHINKER_API_BASE', 'http://localhost:1234/v1')
+    MIROTHINKER_API_KEY = os.environ.get('MIROTHINKER_API_KEY', 'not-needed')
+    MIROTHINKER_MODEL = os.environ.get('MIROTHINKER_MODEL', 'MiroThinker-1.7')
+    MIROTHINKER_SEED_DIR = os.environ.get('MIROTHINKER_SEED_DIR', 'data/seeds')
+
     # Report Agent配置
     REPORT_AGENT_MAX_TOOL_CALLS = int(os.environ.get('REPORT_AGENT_MAX_TOOL_CALLS', '5'))
     REPORT_AGENT_MAX_REFLECTION_ROUNDS = int(os.environ.get('REPORT_AGENT_MAX_REFLECTION_ROUNDS', '2'))

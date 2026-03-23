@@ -9,6 +9,8 @@ Thumbs.db
 .env.development
 .env.test
 .env.production
+.env.staging
+.env.prod
 
 # Python
 __pycache__/

@@ -4,6 +4,7 @@
 """
 
 import os
+import asyncio
 import traceback
 import threading
 from flask import request, jsonify
@@ -17,6 +18,10 @@ from ..utils.file_parser import FileParser
 from ..utils.logger import get_logger
 from ..models.task import TaskManager, TaskStatus
 from ..models.project import ProjectManager, ProjectStatus
+
+from mirothinker_seed import MiroThinkerResearcher, SeedBuilder
+from mirothinker_seed.config import MiroThinkerConfig
+from mirothinker_seed.researcher import ResearchConfig
 
 # 获取日志器
 logger = get_logger('mirofish.api')
@@ -162,43 +167,139 @@ def generate_ontology():
                 "success": False,
                 "error": "请提供模拟需求描述 (simulation_requirement)"
             }), 400
-        
+
+        # MiroThinker seed parameters (optional)
+        research_topic = request.form.get('research_topic', '')
+        prediction_goal = request.form.get('prediction_goal', '')
+
         # 获取上传的文件
         uploaded_files = request.files.getlist('files')
-        if not uploaded_files or all(not f.filename for f in uploaded_files):
+        has_files = uploaded_files and any(f.filename for f in uploaded_files)
+
+        # Check if MiroThinker should be used
+        mt_config = MiroThinkerConfig.from_env()
+        use_mirothinker = (
+            mt_config.enabled
+            and not has_files
+            and research_topic
+        )
+
+        if not has_files and not use_mirothinker:
+            if mt_config.enabled and not research_topic:
+                return jsonify({
+                    "success": False,
+                    "error": (
+                        "请上传文档文件，或提供 research_topic 和 "
+                        "prediction_goal 以使用 MiroThinker 自动研究"
+                    )
+                }), 400
             return jsonify({
                 "success": False,
                 "error": "请至少上传一个文档文件"
             }), 400
-        
+
         # 创建项目
         project = ProjectManager.create_project(name=project_name)
         project.simulation_requirement = simulation_requirement
         logger.info(f"创建项目: {project.project_id}")
-        
+
         # 保存文件并提取文本
         document_texts = []
         all_text = ""
-        
-        for file in uploaded_files:
-            if file and file.filename and allowed_file(file.filename):
-                # 保存文件到项目目录
-                file_info = ProjectManager.save_file_to_project(
-                    project.project_id, 
-                    file, 
-                    file.filename
+
+        if use_mirothinker:
+            # === MiroThinker deep research path ===
+            logger.info(
+                f"Using MiroThinker seed research for topic: "
+                f"{research_topic}"
+            )
+            research_cfg = ResearchConfig(
+                api_base=mt_config.api_base,
+                api_key=mt_config.api_key,
+                model=mt_config.model,
+                max_tool_calls=mt_config.max_tool_calls,
+                timeout=mt_config.research_timeout,
+            )
+            researcher = MiroThinkerResearcher(config=research_cfg)
+            try:
+                loop = asyncio.new_event_loop()
+                try:
+                    result = loop.run_until_complete(
+                        researcher.research(
+                            topic=research_topic,
+                            prediction_goal=(
+                                prediction_goal or simulation_requirement
+                            ),
+                            context=additional_context,
+                        )
+                    )
+                finally:
+                    loop.run_until_complete(researcher.close())
+                    loop.close()
+
+                builder = SeedBuilder(
+                    output_dir=mt_config.seed_output_dir
+                )
+
+                if mt_config.seed_format == "json":
+                    seed_result = builder.build_seed_document(result)
+                    seed_text = result.raw_findings
+                else:
+                    seed_text = builder.build_text_seed(result)
+
+                document_texts.append(seed_text)
+                all_text = (
+                    f"\n\n=== MiroThinker Research: "
+                    f"{research_topic} ===\n{seed_text}"
                 )
                 project.files.append({
-                    "filename": file_info["original_filename"],
-                    "size": file_info["size"]
+                    "filename": f"mirothinker_seed_{research_topic[:30]}.txt",
+                    "size": len(seed_text),
                 })
-                
-                # 提取文本
-                text = FileParser.extract_text(file_info["path"])
-                text = TextProcessor.preprocess_text(text)
-                document_texts.append(text)
-                all_text += f"\n\n=== {file_info['original_filename']} ===\n{text}"
-        
+
+                logger.info(
+                    f"MiroThinker seed generated: "
+                    f"{len(result.entities)} entities, "
+                    f"confidence={result.confidence_score:.2f}"
+                )
+
+            except Exception as e:
+                if mt_config.fallback_to_manual:
+                    logger.warning(
+                        f"MiroThinker failed, but no files uploaded "
+                        f"to fall back to: {e}"
+                    )
+                    ProjectManager.delete_project(project.project_id)
+                    return jsonify({
+                        "success": False,
+                        "error": (
+                            f"MiroThinker research failed: {e}. "
+                            f"Please upload files manually or retry."
+                        ),
+                    }), 500
+                else:
+                    raise
+        else:
+            # === Existing manual upload path ===
+            for file in uploaded_files:
+                if file and file.filename and allowed_file(file.filename):
+                    # 保存文件到项目目录
+                    file_info = ProjectManager.save_file_to_project(
+                        project.project_id,
+                        file,
+                        file.filename
+                    )
+                    project.files.append({
+                        "filename": file_info["original_filename"],
+                        "size": file_info["size"]
+                    })
+
+                    # 提取文本
+                    text = FileParser.extract_text(file_info["path"])
+                    text = TextProcessor.preprocess_text(text)
+                    document_texts.append(text)
+                    all_text += f"\n\n=== {file_info['original_filename']} ===\n{text}"
+
         if not document_texts:
             ProjectManager.delete_project(project.project_id)
             return jsonify({

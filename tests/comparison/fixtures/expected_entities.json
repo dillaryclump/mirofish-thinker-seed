@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Federal Reserve",
+    "type": "Organization",
+    "description": "US central bank responsible for monetary policy"
+  },
+  {
+    "name": "Jerome Powell",
+    "type": "Person",
+    "description": "Chair of the Federal Reserve"
+  },
+  {
+    "name": "Wall Street Analysts",
+    "type": "Group",
+    "description": "Financial market commentators and analysts"
+  }
+]
